@@ -7,3 +7,6 @@ venv/
 env/
 .mypy_cache/
 .pytest_cache/
+launcher/bin/
+launcher/obj/
+launcher/publish/

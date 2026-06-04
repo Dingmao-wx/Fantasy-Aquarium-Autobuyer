@@ -33,6 +33,7 @@ class FryBuyerApp(tk.Tk):
         self.repeat = tk.StringVar(value="1")
         self.already_in_panel = tk.BooleanVar(value=False)
         self.clear_bets = tk.BooleanVar(value=True)
+        self.clear_all_bets = tk.BooleanVar(value=False)
         self.close_after = tk.BooleanVar(value=False)
         self.dry_run = tk.BooleanVar(value=False)
         self.full_tank_check = tk.BooleanVar(value=True)
@@ -120,17 +121,20 @@ class FryBuyerApp(tk.Tk):
         ttk.Checkbutton(flow_frame, text="开始前清空旧下注", variable=self.clear_bets).grid(
             row=2, column=0, columnspan=2, sticky="w", pady=3
         )
-        ttk.Checkbutton(flow_frame, text="结束后关闭商店", variable=self.close_after).grid(
+        ttk.Checkbutton(flow_frame, text="清空所有档位（更慢）", variable=self.clear_all_bets).grid(
             row=3, column=0, columnspan=2, sticky="w", pady=3
         )
-        ttk.Checkbutton(flow_frame, text="干跑预览，不实际点击", variable=self.dry_run).grid(
+        ttk.Checkbutton(flow_frame, text="结束后关闭商店", variable=self.close_after).grid(
             row=4, column=0, columnspan=2, sticky="w", pady=3
         )
-        ttk.Checkbutton(flow_frame, text="检测鱼箱已满弹窗", variable=self.full_tank_check).grid(
+        ttk.Checkbutton(flow_frame, text="干跑预览，不实际点击", variable=self.dry_run).grid(
             row=5, column=0, columnspan=2, sticky="w", pady=3
         )
-        ttk.Checkbutton(flow_frame, text="满箱后停止后续购买", variable=self.stop_on_full_tank).grid(
+        ttk.Checkbutton(flow_frame, text="检测鱼箱已满弹窗", variable=self.full_tank_check).grid(
             row=6, column=0, columnspan=2, sticky="w", pady=3
+        )
+        ttk.Checkbutton(flow_frame, text="满箱后停止后续购买", variable=self.stop_on_full_tank).grid(
+            row=7, column=0, columnspan=2, sticky="w", pady=3
         )
 
         advanced = ttk.LabelFrame(root, text="高级")
@@ -194,6 +198,7 @@ class FryBuyerApp(tk.Tk):
             self.repeat,
             self.already_in_panel,
             self.clear_bets,
+            self.clear_all_bets,
             self.close_after,
             self.dry_run,
             self.full_tank_check,
@@ -289,6 +294,8 @@ class FryBuyerApp(tk.Tk):
             command.append("--already-in-panel")
         if not self.clear_bets.get():
             command.append("--no-clear")
+        elif self.clear_all_bets.get():
+            command.append("--clear-all")
         if self.close_after.get():
             command.append("--close-after")
         if self.dry_run.get():

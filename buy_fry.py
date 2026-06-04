@@ -256,12 +256,16 @@ def get_window_rect(hwnd: int) -> RECT:
     return rect
 
 
-def capture_game_window(context: GameContext) -> RECT:
+def ensure_game_window(context: GameContext) -> int:
     if not is_target_window(context.hwnd, context.window_title, context.exe_name):
         context.hwnd = find_game_window(context.window_title, context.exe_name)
+    return context.hwnd
 
+
+def capture_game_window(context: GameContext) -> RECT:
+    ensure_game_window(context)
     rect = get_window_rect(context.hwnd)
-    if rect.width <= 0 or rect.height <= 0:
+    if rect.width <= 0 or rect.height <= 0 or rect.left <= -30000 or rect.top <= -30000:
         raise RuntimeError("Target game window was found, but its capture bounds are invalid.")
     context.rect = rect
     return rect
@@ -280,8 +284,8 @@ def click_at(
     pause: float,
     dry_run: bool,
 ) -> None:
-    capture_game_window(context)
     if not dry_run:
+        ensure_game_window(context)
         focus_window(context.hwnd, 0.05, dry_run)
     rect = capture_game_window(context)
     point = POINTS[point_name]
@@ -430,8 +434,22 @@ def counts_from_args(args: argparse.Namespace) -> dict[int, int]:
     return counts
 
 
-def clear_bets(context: GameContext, pause: float, dry_run: bool) -> None:
-    for point_name in ("bet_50", "bet_200", "bet_1000"):
+def clear_bets(
+    context: GameContext,
+    counts: dict[int, int],
+    pause: float,
+    dry_run: bool,
+    clear_all: bool,
+) -> None:
+    targets = ((50, "bet_50"), (200, "bet_200"), (1000, "bet_1000"))
+    if not clear_all:
+        targets = tuple((denom, point_name) for denom, point_name in targets if counts[denom] > 0)
+
+    if not targets:
+        print("Skipping clear because no target bet slots are selected.")
+        return
+
+    for _denom, point_name in targets:
         for _ in range(10):
             click_at(context, point_name, "right", pause, dry_run)
 
@@ -457,7 +475,7 @@ def open_purchase_panel(context: GameContext, args: argparse.Namespace) -> None:
 
 def run_purchase(hwnd: int, args: argparse.Namespace, counts: dict[int, int]) -> None:
     context = GameContext(hwnd=hwnd, window_title=args.window_title, exe_name=args.exe_name)
-    capture_game_window(context)
+    ensure_game_window(context)
     focus_window(context.hwnd, args.focus_delay, args.dry_run)
     rect = capture_game_window(context)
     print(f"Using window rect: {rect.left}, {rect.top}, {rect.width}x{rect.height}")
@@ -475,7 +493,7 @@ def run_purchase(hwnd: int, args: argparse.Namespace, counts: dict[int, int]) ->
     for index in range(1, args.repeat + 1):
         print(f"\nPurchase {index}/{args.repeat}")
         if args.clear:
-            clear_bets(context, args.click_delay, args.dry_run)
+            clear_bets(context, counts, args.click_delay, args.dry_run, args.clear_all)
         place_bets(context, counts, args.click_delay, args.dry_run)
         click_at(context, "confirm_coin", "left", args.draw_wait, args.dry_run)
         collect_result_reward(context, args)
@@ -527,6 +545,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Do not right-click the three bet slots to clear existing bets first.",
     )
     parser.set_defaults(clear=True)
+    parser.add_argument(
+        "--clear-all",
+        action="store_true",
+        help="Clear all three bet slots before betting. Slower, but safer after manual leftover bets.",
+    )
     parser.add_argument("--close-after", action="store_true", help="Close the shop panel at the end.")
     parser.add_argument("--dry-run", action="store_true", help="Print clicks without sending input.")
     parser.add_argument("--window-title", default="Fantasy Aquarium", help="Target window title.")
